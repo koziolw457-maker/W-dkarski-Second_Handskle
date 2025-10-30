@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wędkarski Second-Hand Sklep</title>
+<style>
+body { font-family: Arial; margin:0; padding:0; background:#e6f2ff; }
+header { background:#005580; color:white; padding:15px; text-align:center; }
+nav { background:#0073b3; padding:10px; text-align:center; }
+nav button { margin:5px; padding:10px 20px; color:white; background:#004466; border:none; cursor:pointer; }
+nav button:hover { background:#00334d; }
+#content { padding:20px; display:flex; flex-wrap:wrap; justify-content:center; }
+.product { background:white; border-radius:8px; box-shadow:0 0 5px #999; margin:10px; padding:10px; width:250px; text-align:center; }
+.product img { width:100%; height:180px; object-fit:cover; border-radius:5px; }
+.product h3 { margin:10px 0 5px 0; }
+.product p { margin:5px 0; }
+button.buy { background:#00aaff; color:white; border:none; padding:8px 15px; cursor:pointer; border-radius:5px; margin-top:5px; }
+button.buy:hover { background:#007799; }
+#loginForm, #registerForm, #addProductForm { display:none; max-width:350px; margin:auto; background:white; padding:20px; border-radius:8px; box-shadow:0 0 10px #999; }
+input[type=text], input[type=password], input[type=email], input[type=number], textarea { width:100%; padding:8px; margin:5px 0 10px 0; border-radius:4px; border:1px solid #ccc; }
+button.submit { background:#005580; color:white; padding:10px; border:none; cursor:pointer; border-radius:5px; }
+button.submit:hover { background:#00334d; }
+</style>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<!-- EmailJS -->
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/emailjs-com@3.2.0/dist/email.min.js"></script>
+
+</head>
+<body>
+
+<header><h1>Wędkarski Second-Hand Sklep</h1></header>
+<nav>
+<button onclick="showSection('home')">Strona główna</button>
+<button onclick="showSection('addProduct')">Dodaj produkt</button>
+<button onclick="showSection('login')">Logowanie</button>
+<button onclick="showSection('register')">Rejestracja</button>
+</nav>
+
+<div id="content">
+  <div id="home"></div>
+
+  <!-- Formularz dodawania produktu -->
+  <div id="addProductForm">
+    <h2>Dodaj produkt</h2>
+    <input type="text" id="prodName" placeholder="Nazwa produktu">
+    <textarea id="prodDesc" placeholder="Opis produktu"></textarea>
+    <input type="number" id="prodPrice" placeholder="Cena w zł">
+    <input type="text" id="prodImage" placeholder="URL zdjęcia">
+    <button class="submit" onclick="addProduct()">Dodaj produkt</button>
+  </div>
+
+  <!-- Formularz logowania -->
+  <div id="loginForm">
+    <h2>Logowanie</h2>
+    <input type="email" id="loginEmail" placeholder="E-mail">
+    <input type="password" id="loginPassword" placeholder="Hasło">
+    <button class="submit" onclick="login()">Zaloguj się</button>
+  </div>
+
+  <!-- Formularz rejestracji -->
+  <div id="registerForm">
+    <h2>Rejestracja</h2>
+    <input type="email" id="regEmail" placeholder="E-mail">
+    <input type="password" id="regPassword" placeholder="Hasło">
+    <button class="submit" onclick="register()">Zarejestruj się</button>
+  </div>
+</div>
+
+<script>
+// =================== Firebase setup =====================
+const firebaseConfig = {
+  apiKey: "TU_WSTAW_SWÓJ_API_KEY",
+  authDomain: "TU_WSTAW_SWÓJ_PROJECT.firebaseapp.com",
+  projectId: "TU_WSTAW_SWÓJ_PROJECT",
+  storageBucket: "TU_WSTAW_SWÓJ_PROJECT.appspot.com",
+  messagingSenderId: "TU_WSTAW_SWÓJ",
+  appId: "TU_WSTAW_SWÓJ_APPID"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// =================== EmailJS setup =====================
+emailjs.init("TU_WSTAW_SWÓJ_USERID");
+
+// =================== Wyświetlanie sekcji =====================
+function showSection(section){
+  document.getElementById('home').style.display = section=='home'?'flex':'none';
+  document.getElementById('addProductForm').style.display = section=='addProduct'?'block':'none';
+  document.getElementById('loginForm').style.display = section=='login'?'block':'none';
+  document.getElementById('registerForm').style.display = section=='register'?'block':'none';
+}
+
+// =================== Rejestracja =====================
+function register(){
+  const email = document.getElementById('regEmail').value;
+  const password = document.getElementById('regPassword').value;
+  auth.createUserWithEmailAndPassword(email,password)
+  .then(userCredential=>{
+    alert('Rejestracja udana! Zaloguj się.');
+    showSection('login');
+  })
+  .catch(error=>{
+    alert(error.message);
+  });
+}
+
+// =================== Logowanie =====================
+function login(){
+  const email = document.getElementById('loginEmail').value;
+  const password = document.getElementById('loginPassword').value;
+  auth.signInWithEmailAndPassword(email,password)
+  .then(userCredential=>{
+    alert('Zalogowano!');
+    loadProducts();
+    showSection('home');
+  })
+  .catch(error=>{
+    alert(error.message);
+  });
+}
+
+// =================== Dodawanie produktu =====================
+function addProduct(){
+  const name = document.getElementById('prodName').value;
+  const desc = document.getElementById('prodDesc').value;
+  const price = document.getElementById('prodPrice').value;
+  const img = document.getElementById('prodImage').value;
+  if(name && desc && price && img){
+    db.collection("products").add({
+      name:name,
+      description:desc,
+      price:price,
+      image:img
+    }).then(()=>{
+      alert('Produkt dodany!');
+      loadProducts();
+    });
+  } else alert('Wypełnij wszystkie pola!');
+}
+
+// =================== Ładowanie produktów =====================
+function loadProducts(){
+  const home = document.getElementById('home');
+  home.innerHTML="";
+  db.collection("products").get().then(snapshot=>{
+    snapshot.forEach(doc=>{
+      const data = doc.data();
+      const div = document.createElement('div');
+      div.className='product';
+      div.innerHTML=`
+        <img src="${data.image}" alt="${data.name}">
+        <h3>${data.name}</h3>
+        <p>${data.description}</p>
+        <p>Cena: ${data.price} zł</p>
+        <button class="buy" onclick="buy('${data.name}','${data.price}')">Kup teraz</button>
+      `;
+      home.appendChild(div);
+    });
+  });
+}
+
+// =================== Funkcja kupowania przez BLIK =====================
+function buy(name, price){
+  emailjs.send("TWÓJ_SERVICE_ID","TWÓJ_TEMPLATE_ID",{
+    to_email:"koziolw457@gmail.com",
+    product_name:name,
+    product_price:price,
+    bank_account:"123456789012",
+    payment_method:"BLIK / przelew"
+  }).then(()=>{
+    alert('Zamówienie wysłane! Sprawdź swój e-mail – znajdziesz instrukcje płatności BLIK.');
+  },(err)=>{
+    alert('Błąd wysyłki e-mail.');
+  });
+}
+
+</script>
+</body>
+</html>
